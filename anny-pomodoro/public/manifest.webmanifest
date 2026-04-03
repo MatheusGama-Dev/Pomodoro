@@ -1,0 +1,28 @@
+{
+  "name": "Pomodoro Da Anny",
+  "short_name": "Pomodoro",
+  "description": "Timer Pomodoro para estudantes de medicina",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fafafa",
+  "theme_color": "#18181b",
+  "lang": "pt-BR",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["education", "productivity"],
+  "shortcuts": [
+    {
+      "name": "Iniciar foco",
+      "short_name": "Foco",
+      "url": "/?mode=focus",
+      "description": "Iniciar sessão de foco"
+    }
+  ]
+}

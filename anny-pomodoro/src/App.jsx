@@ -297,6 +297,9 @@ export default function App() {
   }, [mode, isRunning, remainingSec, durationSec, sessionStarted]);
 
   function finalizeStart() {
+    if (typeof Notification !== "undefined" && Notification.permission === "default") {
+      Notification.requestPermission().catch(() => {});
+    }
     const now = Date.now();
     const end = now + remainingSec * 1000;
     setIsRunning(true);
@@ -372,6 +375,56 @@ export default function App() {
     showToast("Preset aplicado", "Semana de prova: 30/5/20 + Intensivo ligado.");
   }
 
+  const importFileRef = useRef(null);
+
+  function exportData() {
+    try {
+      const storage = localStorage.getItem(STORAGE_KEY);
+      const videos = localStorage.getItem("pomodoro_videos_v1");
+      const data = {
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        storage: storage ? JSON.parse(storage) : {},
+        videos: videos ? JSON.parse(videos) : [],
+      };
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `pomodoro-backup-${dayKeyNow()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast("Backup exportado!", "Guarde esse arquivo em lugar seguro.");
+    } catch {
+      showToast("Erro ao exportar", "Tente novamente.");
+    }
+  }
+
+  function handleImportFile(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const data = JSON.parse(ev.target.result);
+        if (data.storage && typeof data.storage === "object") {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(data.storage));
+        }
+        if (Array.isArray(data.videos)) {
+          localStorage.setItem("pomodoro_videos_v1", JSON.stringify(data.videos));
+        }
+        showToast("Backup importado!", "A página vai recarregar em instantes.");
+        setTimeout(() => window.location.reload(), 1800);
+      } catch {
+        showToast("Arquivo inválido", "Selecione um backup válido do Pomodoro.");
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = "";
+  }
+
   function confirmIntention() {
     const topic = pendingTopicId === "none" ? null : plan.find((p) => p.id === pendingTopicId) || null;
     setSessionMeta({
@@ -393,6 +446,21 @@ export default function App() {
   function completeSession() {
     if (!silent) playPremiumChime();
     if (vibrateOnDone) vibrate(80);
+    if (!silent && typeof Notification !== "undefined" && Notification.permission === "granted") {
+      try {
+        new Notification(
+          mode === "focus" ? "🎯 Foco concluído!" : mode === "short" ? "☕ Pausa curta concluída!" : "🛋️ Pausa longa concluída!",
+          {
+            body: mode === "focus"
+              ? `${Math.round(durationSec / 60)} min de foco entregues! Hora da reflexão.`
+              : "Hora de voltar ao foco 💪",
+            icon: "/icon.svg",
+            tag: "pomodoro-complete",
+            renotify: true,
+          }
+        );
+      } catch {}
+    }
 
     const minutes = Math.round(durationSec / 60);
     const now = Date.now();
@@ -833,6 +901,28 @@ export default function App() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <input
+              ref={importFileRef}
+              type="file"
+              accept=".json"
+              className="hidden"
+              onChange={handleImportFile}
+              aria-label="Importar backup"
+            />
+            <button
+              onClick={exportData}
+              className="rounded-2xl border px-3 py-2 text-sm shadow-sm transition border-black/10 bg-white hover:bg-black/5 active:scale-[0.99] dark:border-white/10 dark:bg-zinc-900 dark:hover:bg-white/10"
+              title="Exportar todos os dados como backup JSON"
+            >
+              Exportar dados
+            </button>
+            <button
+              onClick={() => importFileRef.current?.click()}
+              className="rounded-2xl border px-3 py-2 text-sm shadow-sm transition border-black/10 bg-white hover:bg-black/5 active:scale-[0.99] dark:border-white/10 dark:bg-zinc-900 dark:hover:bg-white/10"
+              title="Importar backup JSON"
+            >
+              Importar dados
+            </button>
             <button
               onClick={() => setAboutOpen(true)}
               className="rounded-2xl border px-3 py-2 text-sm shadow-sm transition border-black/10 bg-white hover:bg-black/5 active:scale-[0.99] dark:border-white/10 dark:bg-zinc-900 dark:hover:bg-white/10"
